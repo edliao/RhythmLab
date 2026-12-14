@@ -346,6 +346,17 @@ body {
   font-size: 0.95rem;
 }
 
+.mobile-notice {
+  display: none;
+  margin: 0 0 18px;
+}
+
+.view-intro .desktop-setup-note {
+  margin: 6px 0 0;
+  font-size: 0.84rem;
+  color: var(--ink-soft);
+}
+
 /* Cards & Buttons */
 .card {
   background: var(--surface);
@@ -1536,6 +1547,16 @@ body.theme-colorblind .beat-feedback-item--extra {
 
   .summary-metrics-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px), (hover: none) and (pointer: coarse) {
+  .mobile-notice {
+    display: block;
+  }
+
+  .view-intro .desktop-setup-note {
+    display: none;
   }
 }
 
