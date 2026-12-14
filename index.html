@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RhythmLab — Sheet Music Rhythm Quiz</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234f46e5'/%3E%3Cpath fill='%23ffffff' d='M36 14v25.5a8.5 8.5 0 1 1-4-7.2V14h4zm0 0l13 4.5v6.5L36 20.5V14z'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.2/build/cjs/vexflow.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Persistent Top Header Bar -->
+    <header class="top-bar">
+      <div class="top-bar-inner">
+        <button type="button" id="brand-home-btn" class="brand brand-btn" title="Return to Home &amp; Audio Setup">
+          <span class="brand-mark" aria-hidden="true">♪</span>
+          <div>
+            <h1 class="brand-title">RhythmLab</h1>
+            <p class="brand-subtitle">10-Question Progressive Rhythm Quiz</p>
+          </div>
+        </button>
+
+        <div class="top-controls">
+          <div class="tempo-control" aria-label="Tempo in beats per minute">
+            <span class="control-label">Tempo</span>
+            <button type="button" id="bpm-down-btn" class="icon-btn" title="Decrease tempo by 5 BPM" aria-label="Decrease tempo by 5 BPM">−5</button>
+            <div class="bpm-readout">
+              <input type="number" id="bpm-input" min="60" max="130" step="1" value="100" aria-label="BPM value" />
+              <span class="bpm-unit">BPM</span>
+            </div>
+            <button type="button" id="bpm-up-btn" class="icon-btn" title="Increase tempo by 5 BPM" aria-label="Increase tempo by 5 BPM">+5</button>
+          </div>
+
+          <button type="button" id="colorblind-toggle-btn" class="status-pill status-pill--cb" aria-pressed="false" title="Toggle Color-Blind Friendly Palette">
+            <span class="cb-icon" aria-hidden="true">◐</span>
+            <span id="colorblind-toggle-text">Color-Blind: Off</span>
+          </button>
+
+          <button type="button" id="audio-status-pill" class="status-pill status-pill--unready" title="Open Microphone &amp; Calibration Setup">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="audio-status-text">Mic Not Set</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- View 1: Setup & Calibration -->
+      <section id="setup-view" class="view view--active" aria-labelledby="setup-heading">
+        <div class="view-intro">
+          <h2 id="setup-heading">Home — Audio Setup &amp; Calibration</h2>
+          <p>Choose your input mode, or calibrate your microphone and latency before starting the quiz.</p>
+        </div>
+
+        <div class="input-mode-bar card">
+          <div class="input-mode-copy">
+            <strong>Input Mode</strong>
+            <span id="setup-input-mode-desc">Use your microphone to clap, or switch to Spacebar Tap for quiet classrooms.</span>
+          </div>
+          <div class="segmented-control" role="group" aria-label="Input mode">
+            <button type="button" class="seg-btn" data-input-mode="mic">Mic Clap</button>
+            <button type="button" class="seg-btn" data-input-mode="spacebar">Spacebar Tap</button>
+          </div>
+        </div>
+
+        <div class="setup-grid">
+          <!-- Card 1: Microphone & Sensitivity -->
+          <article class="card setup-card">
+            <div class="card-header-row">
+              <h3>1. Microphone &amp; Sensitivity</h3>
+              <span id="mic-badge" class="badge badge--neutral">Not Connected</span>
+            </div>
+
+            <p class="card-desc">
+              Grant microphone access so the app can listen for claps or spoken rhythm syllables (e.g. "ta").
+            </p>
+
+            <div class="btn-row">
+              <button type="button" id="enable-mic-btn" class="btn btn--primary">Enable Microphone</button>
+              <button type="button" id="test-mic-btn" class="btn btn--secondary" disabled>Test Mic</button>
+            </div>
+
+            <div id="mic-error-msg" class="inline-alert inline-alert--error hidden" role="alert"></div>
+
+            <div class="meter-block">
+              <div class="meter-labels">
+                <span>Live Input Level</span>
+                <span id="mic-level-pct" class="mono-num">0%</span>
+              </div>
+              <div class="meter-track" aria-hidden="true">
+                <div id="mic-meter-fill" class="meter-fill"></div>
+                <div id="mic-threshold-marker" class="meter-threshold-marker" style="left: 22%;"></div>
+              </div>
+              <p class="meter-hint">Vertical line marks the clap detection threshold.</p>
+            </div>
+
+            <div class="slider-block">
+              <div class="slider-header">
+                <label for="threshold-slider">Sensitivity Threshold</label>
+                <span id="threshold-value-label" class="mono-num">22%</span>
+              </div>
+              <input type="range" id="threshold-slider" min="0.05" max="0.80" step="0.01" value="0.22" />
+              <div class="slider-ends">
+                <span>More sensitive (0.05)</span>
+                <span>Less sensitive (0.80)</span>
+              </div>
+            </div>
+
+            <div class="test-clap-row">
+              <span id="test-clap-pill" class="clap-pill">Clap Detected!</span>
+              <span class="test-clap-count">Test hits: <strong id="test-clap-counter" class="mono-num">0</strong></span>
+            </div>
+          </article>
+
+          <!-- Card 2: Latency Calibration -->
+          <article class="card setup-card">
+            <div class="card-header-row">
+              <h3>2. Latency Calibration</h3>
+              <span id="cal-badge" class="badge badge--neutral">Offset: <span id="cal-badge-ms">0</span> ms</span>
+            </div>
+
+            <p class="card-desc">
+              Hear a 4-beat lead-in to lock into <strong id="cal-bpm-label">100</strong> BPM, then clap along on the next 4 clicks. Keep speaker volume moderate or use headphones.
+            </p>
+
+            <div class="btn-row">
+              <button type="button" id="calibrate-btn" class="btn btn--primary" disabled>Run 4-Beat Calibration</button>
+            </div>
+
+            <div id="cal-leadin" class="cal-leadin" aria-label="4-beat calibration lead-in">
+              <span class="cal-phase-label">Lead-In (Listen):</span>
+              <div class="cal-leadin-nums">
+                <span class="cal-leadin-num" data-cal-leadin="0">1</span>
+                <span class="cal-leadin-num" data-cal-leadin="1">2</span>
+                <span class="cal-leadin-num" data-cal-leadin="2">3</span>
+                <span class="cal-leadin-num" data-cal-leadin="3">4</span>
+              </div>
+            </div>
+
+            <div class="cal-phase-label cal-phase-label--clap">Clap on these 4 beats:</div>
+            <div id="cal-beats" class="cal-beats" aria-label="4 calibration beat indicators">
+              <div class="cal-beat" data-beat="0"><span>1</span></div>
+              <div class="cal-beat" data-beat="1"><span>2</span></div>
+              <div class="cal-beat" data-beat="2"><span>3</span></div>
+              <div class="cal-beat" data-beat="3"><span>4</span></div>
+            </div>
+
+            <div id="cal-results-box" class="cal-results-box">
+              <p id="cal-status-text" class="cal-status-text">Run calibration to measure your device's audio + mic latency.</p>
+              <div id="cal-offsets-list" class="cal-offsets-list"></div>
+            </div>
+
+            <div class="slider-block">
+              <div class="slider-header">
+                <label for="latency-slider">Manual Latency Offset (subtracted from hits)</label>
+                <div class="latency-input-wrap">
+                  <input type="number" id="latency-input" min="-150" max="250" step="5" value="0" aria-label="Latency offset in milliseconds" />
+                  <span class="mono-num">ms</span>
+                </div>
+              </div>
+              <input type="range" id="latency-slider" min="-150" max="250" step="5" value="0" />
+              <div class="slider-ends">
+                <span>−150 ms</span>
+                <span>0 ms</span>
+                <span>+250 ms</span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="setup-footer">
+          <button type="button" id="start-quiz-btn" class="btn btn--primary btn--lg">Start 10-Question Quiz</button>
+          <button type="button" id="skip-setup-btn" class="btn btn--ghost">Browse Quiz Without Mic</button>
+        </div>
+      </section>
+
+      <!-- View 2: Quiz View -->
+      <section id="quiz-view" class="view hidden" aria-labelledby="question-title">
+        <!-- Question Progress & Stepper -->
+        <div class="quiz-top">
+          <div class="question-meta">
+            <button type="button" id="quiz-home-btn" class="btn btn--ghost btn--sm">← Home</button>
+            <span id="question-counter" class="question-counter">Question 1 of 10</span>
+            <span id="difficulty-pill" class="diff-pill diff-pill--easy">Easy</span>
+            <h2 id="question-title" class="question-title">Steady Quarters &amp; Half Notes</h2>
+          </div>
+
+          <nav id="question-nav" class="question-nav" aria-label="Quiz questions"></nav>
+        </div>
+
+        <!-- Responsive Notation Card -->
+        <article class="card notation-card">
+          <div class="notation-card-header">
+            <div class="notation-meta-left">
+              <span id="notation-spec-label" class="notation-spec">4/4 Time · 2 Bars · 100 BPM</span>
+              <span id="question-subtitle" class="question-subtitle">Count steadily and clap once at the start of each note.</span>
+            </div>
+
+            <div class="notation-meta-right">
+              <div class="segmented-control segmented-control--compact" role="group" aria-label="Input mode">
+                <button type="button" class="seg-btn seg-btn--compact" data-input-mode="mic">Mic</button>
+                <button type="button" class="seg-btn seg-btn--compact" data-input-mode="spacebar">Spacebar</button>
+              </div>
+              <!-- Strictly neutral live clap/tap cue during recording -->
+              <span id="live-clap-indicator" class="live-clap-indicator" aria-live="off">
+                <span class="live-clap-dot" aria-hidden="true"></span>
+                <span id="live-clap-label">Clap Detected</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- VexFlow Notation Stage -->
+          <div id="notation-stage" class="notation-stage">
+            <div id="vexflow-output" class="vexflow-output"></div>
+            <div id="vexflow-error" class="inline-alert inline-alert--error hidden"></div>
+          </div>
+
+          <!-- Lead-In & Silent 8-Beat Visual Tracker -->
+          <div id="beat-progress-panel" class="beat-progress-panel">
+            <div class="beat-panel-top">
+              <div id="leadin-indicator" class="leadin-indicator">
+                <span class="leadin-label">Lead-In:</span>
+                <span class="leadin-num" data-leadin="0">1</span>
+                <span class="leadin-num" data-leadin="1">2</span>
+                <span class="leadin-num" data-leadin="2">3</span>
+                <span class="leadin-num" data-leadin="3">4</span>
+              </div>
+              <span id="phase-status-text" class="phase-status-text">Ready — Press "Hear Correct Rhythm" or "Start Recording"</span>
+            </div>
+
+            <div class="bars-tracker" aria-label="8-beat progress across 2 bars">
+              <div class="bar-group">
+                <div class="bar-group-label">Bar 1</div>
+                <div class="bar-beats-row">
+                  <div class="beat-cell beat-cell--downbeat" data-beat="0">1</div>
+                  <div class="beat-cell" data-beat="1">2</div>
+                  <div class="beat-cell" data-beat="2">3</div>
+                  <div class="beat-cell" data-beat="3">4</div>
+                </div>
+              </div>
+              <div class="bar-divider" aria-hidden="true"></div>
+              <div class="bar-group bar-group--bar2">
+                <div class="bar-group-label">Bar 2</div>
+                <div class="bar-beats-row">
+                  <div class="beat-cell beat-cell--downbeat" data-beat="4">1</div>
+                  <div class="beat-cell" data-beat="5">2</div>
+                  <div class="beat-cell" data-beat="6">3</div>
+                  <div class="beat-cell" data-beat="7">4</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="progress-rail" aria-hidden="true">
+              <div id="progress-rail-fill" class="progress-rail-fill"></div>
+              <div class="progress-rail-mid" title="Bar 2 Beat 1"></div>
+            </div>
+          </div>
+
+          <!-- Controls Row -->
+          <div class="controls-row">
+            <div class="controls-left">
+              <button type="button" id="preview-btn" class="btn btn--secondary">Hear Correct Rhythm</button>
+              <button type="button" id="record-btn" class="btn btn--primary">Start Recording</button>
+              <button type="button" id="retry-btn" class="btn btn--ghost">Retry Question</button>
+            </div>
+            <div class="controls-right">
+              <button type="button" id="prev-btn" class="btn btn--ghost">Previous</button>
+              <button type="button" id="next-btn" class="btn btn--secondary">Next</button>
+            </div>
+          </div>
+
+          <div id="quiz-mic-warning" class="inline-alert inline-alert--warn hidden">
+            Microphone is not enabled yet. <button type="button" id="open-setup-inline-btn" class="link-btn">Open Setup &amp; Calibration</button> to record claps, or switch to <strong>Spacebar</strong> above.
+          </div>
+
+          <p id="shortcut-hint" class="shortcut-hint"></p>
+        </article>
+
+        <!-- Post-Attempt Result Feedback Panel -->
+        <section id="result-panel" class="card result-panel hidden" aria-live="polite">
+          <div class="result-header">
+            <div class="result-headline-wrap">
+              <div class="result-badges-row">
+                <span id="result-status-badge" class="result-badge">100% — Perfect!</span>
+                <span id="result-best-badge" class="best-badge hidden"></span>
+                <span id="result-tempo-badge" class="tempo-badge hidden"></span>
+              </div>
+              <p id="result-summary-note" class="result-summary-note"></p>
+            </div>
+
+            <div class="result-stats">
+              <div class="stat-chip stat-chip--ontime">
+                <span class="stat-label">On Time</span>
+                <strong id="stat-ontime" class="mono-num">0</strong>
+              </div>
+              <div class="stat-chip stat-chip--off">
+                <span class="stat-label">Early/Late</span>
+                <strong id="stat-off" class="mono-num">0</strong>
+              </div>
+              <div class="stat-chip stat-chip--missed">
+                <span class="stat-label">Missed</span>
+                <strong id="stat-missed" class="mono-num">0</strong>
+              </div>
+              <div class="stat-chip stat-chip--extra">
+                <span class="stat-label" id="stat-extra-label">Extra Claps</span>
+                <strong id="stat-extra" class="mono-num">0</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="result-beats-header">
+            <span class="result-beats-title">Beat-by-Beat Breakdown</span>
+            <label class="timing-toggle" for="show-timing-toggle">
+              <input type="checkbox" id="show-timing-toggle" />
+              <span>Show timing (ms)</span>
+            </label>
+          </div>
+
+          <div id="result-beats-list" class="result-beats-list"></div>
+        </section>
+      </section>
+
+      <!-- View 3: Summary View -->
+      <section id="summary-view" class="view hidden" aria-labelledby="summary-heading">
+        <div class="view-intro">
+          <div class="summary-top-row">
+            <button type="button" id="summary-home-btn" class="btn btn--ghost btn--sm">← Home</button>
+          </div>
+          <h2 id="summary-heading">Quiz Summary</h2>
+          <p>Review your rhythm accuracy across all 10 questions. Retry any question or recalibrate your audio setup.</p>
+        </div>
+
+        <div class="summary-metrics-grid">
+          <div class="card metric-card">
+            <span class="metric-label">Average Score</span>
+            <strong id="sum-avg-score" class="metric-value mono-num">0%</strong>
+          </div>
+          <div class="card metric-card">
+            <span class="metric-label">On-Time Onsets</span>
+            <strong id="sum-onsets" class="metric-value mono-num">0 / 0</strong>
+          </div>
+          <div class="card metric-card">
+            <span class="metric-label">Questions Passed</span>
+            <strong id="sum-passed" class="metric-value mono-num">0 / 10</strong>
+          </div>
+          <div class="card metric-card">
+            <span class="metric-label">Extra-Clap Failures</span>
+            <strong id="sum-extra-fails" class="metric-value mono-num">0</strong>
+          </div>
+        </div>
+
+        <article class="card summary-table-card">
+          <div class="table-scroll">
+            <table class="summary-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Question</th>
+                  <th>Difficulty</th>
+                  <th>Status</th>
+                  <th>On-Time</th>
+                  <th>Score</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="summary-table-body"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <div class="setup-footer">
+          <button type="button" id="restart-quiz-btn" class="btn btn--primary btn--lg">Restart Full Quiz</button>
+          <button type="button" id="recalibrate-btn" class="btn btn--secondary">Recalibrate Audio</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
